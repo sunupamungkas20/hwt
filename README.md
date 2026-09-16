@@ -1,5 +1,7 @@
 # Handwritten PDF Overlay
 
+**English** | [简体中文](README.zh-CN.md)
+
 A small Python toolkit for putting handwriting-style answers on top of an existing
 PDF. The original pages stay untouched and act as the paper; the answer layer is
 rendered separately with word-level position, rotation, size and ink variation,
@@ -173,6 +175,7 @@ preview for fine alignment; raise `--scale` for sharper pixels at high zoom.
 
 ## Fonts and licensing
 
+The code in this repository is MIT licensed (see `LICENSE`); the fonts are not.
 The repository ships a few OFL-licensed fonts under `ttf/` that the examples use
 (Architects Daughter, Patrick Hand, Heebo, Montserrat). Large CJK handwriting
 fonts such as Yozai or Xiaolai are deliberately **not** bundled: download one
@@ -198,6 +201,12 @@ of any font you use is your responsibility - check it before redistributing.
 - Use `seed` while adjusting layout; change the seed only after the positions fit.
 - For scripts, `sub_shift` around 0.24 and `sup_shift` around 0.42 match typical
   typography; raise `script_size` if the marker is hard to read at small sizes.
+
+## License
+
+MIT - see [LICENSE](LICENSE). That covers the code only: the bundled fonts in
+`ttf/` are distributed under the SIL Open Font License, and any font you supply
+yourself keeps its own license.
 
 ## Notes on math
 

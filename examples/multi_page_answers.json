@@ -1,0 +1,235 @@
+{
+  "seed": 62322026,
+  "font": "ttf/ArchitectsDaughter-Regular.ttf",
+  "defaults": {
+    "x": 72,
+    "right": 480,
+    "font_size": 10.6,
+    "line_height": 20.7,
+    "ink": "#263A63",
+    "angle_jitter": 0.55,
+    "x_jitter": 0.45,
+    "y_jitter": 0.5,
+    "size_jitter": 0.018,
+    "alpha_jitter": 16
+  },
+  "pages": [
+    {
+      "page": 2,
+      "start_y": 80,
+      "entries": [
+        {
+          "text": "C) Select actions that maximize expected performance, given the agent's observations and knowledge."
+        },
+        {
+          "text": "D) Successor function. PEAS consists of Performance measure, Environment, Actuators and Sensors."
+        },
+        {
+          "text": "B) Partially observable and stochastic: incomplete observations and uncertain outcomes call for probabilistic reasoning."
+        },
+        {
+          "text": "C) Actuator. Hiding is an action carried out through the agent's actuators."
+        },
+        {
+          "text": "C) Internal memory is needed when the environment is partially observable and observations are unreliable."
+        }
+      ],
+      "defaults": {
+        "x": 72,
+        "right": 469,
+        "stop_y": 691,
+        "offset_x": 0,
+        "offset_y": 0,
+        "font_size": 11.8,
+        "line_height": 20.3,
+        "word_gap_scale": 1,
+        "angle_jitter": 0.75,
+        "x_jitter": 1.05,
+        "y_jitter": 0.8,
+        "size_jitter": 0.04,
+        "alpha_jitter": 10,
+        "line_gap_jitter": 0.16,
+        "box_pad": 2.2,
+        "underline": false,
+        "box": false,
+        "ink": "#263A63",
+        "script_size": 0.72,
+        "sup_shift": 0.42,
+        "sub_shift": 0.24
+      }
+    },
+    {
+      "page": 4,
+      "start_y": 85,
+      "defaults": {
+        "x": 62,
+        "right": 467,
+        "font_size": 12.6,
+        "line_height": 20.3,
+        "stop_y": 746,
+        "offset_x": 0,
+        "offset_y": 0,
+        "word_gap_scale": 1,
+        "angle_jitter": 0.6,
+        "x_jitter": 1.15,
+        "y_jitter": 0.6,
+        "size_jitter": 0.06,
+        "alpha_jitter": 14,
+        "line_gap_jitter": 0.18,
+        "box_pad": 2.2,
+        "underline": false,
+        "box": false,
+        "ink": "#263A63",
+        "script_size": 0.72,
+        "sup_shift": 0.42,
+        "sub_shift": 0.24
+      },
+      "entries": [
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(i) Depth-First Search"
+        },
+        {
+          "text": "Explored order: A, C, F, B. Visit order incl. goal: A, C, F, B, G."
+        },
+        {
+          "text": "Final path: A -> C -> G. Total cost: 2 + 1 = 3."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(ii) Breadth-First Search"
+        },
+        {
+          "text": "Explored order: A, C, D. Visit order incl. goal: A, C, D, E."
+        },
+        {
+          "text": "Final path: A -> E. Total cost: 3."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(iii) Uniform Cost Search"
+        },
+        {
+          "text": "After A: D(1), C(2), E(3). Select D. Then C(2), G(2), E(3), H(4); select C alphabetically. The best G remains cost 2."
+        },
+        {
+          "text": "Explored order: A, D, C. Visit order incl. goal: A, D, C, G."
+        },
+        {
+          "text": "Final path: A -> D -> G. Total cost: 1 + 1 = 2."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(iv) Greedy Search"
+        },
+        {
+          "text": "Priority is h(n). From A: C has h=1, D has h=1, E has h=0. E is selected and is a goal."
+        },
+        {
+          "text": "Explored order: A. Visit order incl. goal: A, E."
+        },
+        {
+          "text": "Final path: A -> E. Total cost: 3."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(v) A* Search"
+        },
+        {
+          "text": "Priority f(n)=g(n)+h(n). After A: C=3, D=2, E=3. Select D; it generates G=2 and H=4. G is then selected."
+        },
+        {
+          "text": "Explored order: A, D. Visit order incl. goal: A, D, G."
+        },
+        {
+          "text": "Final path: A -> D -> G. Total cost: 1 + 1 = 2."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "Note: the returned path is not the exploration sequence. Only E and G are goals; h=0 at H or I does not make them goals."
+        }
+      ]
+    },
+    {
+      "page": 7,
+      "start_y": 79,
+      "defaults": {
+        "x": 58,
+        "right": 458,
+        "font_size": 12.6,
+        "line_height": 20.3,
+        "stop_y": 691,
+        "offset_x": 0,
+        "offset_y": 6,
+        "word_gap_scale": 1,
+        "angle_jitter": 0.55,
+        "x_jitter": 1.35,
+        "y_jitter": 0.5,
+        "size_jitter": 0.02,
+        "alpha_jitter": 16,
+        "line_gap_jitter": 0.18,
+        "box_pad": 2.2,
+        "underline": false,
+        "box": false,
+        "ink": "#263A63",
+        "script_size": 0.72,
+        "sup_shift": 0.42,
+        "sub_shift": 0.24
+      },
+      "entries": [
+        {
+          "text": "Heuristics",
+          "font_size": 11.0
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(i) Admissibility"
+        },
+        {
+          "text": "All three h_{1}, h_{2} and h_{3} are admissible because 0 <= h_{i}(n) <= h^{*}(n) for every listed state."
+        },
+        {
+          "text": "h_{1}=(5,4,2,1,0) <= h^{*}=(6,5,2,1,0); h_{2} and h_{3} are also no larger than h^{*}."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(ii) Consistency"
+        },
+        {
+          "text": "Consistency requires h(u)-h(v) <= c(u,v). A->B and B->C satisfy it for all three."
+        },
+        {
+          "text": "For C->D (cost 1), h_{2} gives 2-0=2 > 1, so h_{2} is inconsistent. h_{1} and h_{3} are consistent."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "(iii) Dominance"
+        },
+        {
+          "text": "h_{1} dominates h_{2} and h_{3} because h_{1}(n) >= h_{2}(n) and h_{1}(n) >= h_{3}(n) at every listed state."
+        },
+        {
+          "text": "Pointwise ordering: h_{1} >= h_{3} >= h_{2}. Thus h_{1} is the most informed of the admissible heuristics."
+        }
+      ]
+    }
+  ]
+}

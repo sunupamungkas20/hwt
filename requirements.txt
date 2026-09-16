@@ -1,0 +1,3 @@
+PyMuPDF>=1.23
+Pillow>=10.0
+matplotlib>=3.8   # only needed for entries with type="math"

@@ -1,0 +1,47 @@
+{
+  "seed": 20260916,
+  "defaults": {
+    "x": 70,
+    "right": 480,
+    "font_size": 12,
+    "line_height": 21,
+    "ink": "#263A63",
+    "angle_jitter": 0.6,
+    "x_jitter": 0.5,
+    "y_jitter": 0.55,
+    "size_jitter": 0.02,
+    "alpha_jitter": 16
+  },
+  "pages": [
+    {
+      "page": 2,
+      "start_y": 78,
+      "entries": [
+        {
+          "text": "C) Select actions that maximize expected performance given the observations and knowledge."
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "A short boxed conclusion can be emphasized like this.",
+          "box": true
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "type": "math",
+          "text": "f(n)=g(n)+h(n)",
+          "font_size": 13
+        },
+        {
+          "blank_lines": 1
+        },
+        {
+          "text": "Text entries support scripts: h_{1}(n) <= h^{*}(n), 2^{10} = 1024, and v_{0} = at^{2}."
+        }
+      ]
+    }
+  ]
+}

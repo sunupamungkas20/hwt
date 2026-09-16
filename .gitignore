@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+*.pdf
+preview/
+tmp/
+.DS_Store
+
+# Large CJK handwriting fonts are not bundled (OFL, but 15-22 MB each).
+# Download your own and point --font at it.
+ttf/Yozai-*.ttf
+ttf/Xiaolai*.ttf
+ttf/purisa.ttf
+
+# Local answers written by the live preview auto-save
+*.tmp

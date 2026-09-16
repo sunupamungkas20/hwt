@@ -18,6 +18,8 @@ browser preview lets you tune the look and writes your parameters back as you go
 - Optional underlines and slightly imperfect boxes.
 - Optional LaTeX-like math entries through Matplotlib mathtext.
 - Deterministic `seed`, so the same config reproduces the same output.
+- The export command reads `font`, `seed`, `scale` and an optional `output` path
+  straight from the config; flags on the command line override them.
 - Per-page parameter blocks: every answer page can be tuned independently.
 - Live browser preview: browse every page of the PDF, drag a boundary and see the
   matching guide move instantly, with changes saved straight back into the JSON.
@@ -79,7 +81,9 @@ red/blue grid lets you read `x`, `start_y` and `right` values quickly.
 }
 ```
 
-- Top level: `seed`, optional `font`, shared `defaults`, and the `pages` list.
+- Top level: `seed`, optional `font`, `scale`, `output`, shared `defaults`, and
+  the `pages` list. The four optional keys are imported directly by
+  `handwrite_pdf.py` (see step 3).
 - Per page: `page`, `start_y`, optional `defaults` that override the shared ones,
   and the `entries` to draw.
 - Per entry: `{"text": "..."}` (or `{"type": "math", "text": "..."}`) and
@@ -116,14 +120,41 @@ Three page- or entry-level settings control the look:
 
 ## 3. Generate the PDF
 
+The run can take everything it needs from the config, so the shortest form is:
+
+```bash
+python handwrite_pdf.py homework.pdf answers.json
+```
+
+Command-line flags override the JSON, and an explicit output path is still
+allowed:
+
 ```bash
 python handwrite_pdf.py homework.pdf answers.json handwritten.pdf \
   --font /path/to/your/handwriting-font.ttf \
-  --seed 20260916
+  --seed 20260916 \
+  --scale 3
 ```
 
-If `--font` is omitted the script tries locally installed fonts (Comic Neue,
-common CJK fonts, ...), but an explicit handwriting font gives the best result.
+Resolved values and where they came from are printed on every run:
+
+```text
+Wrote:  output/pdf/homework_handwritten.pdf  [answers.json]
+Font:   ttf/ArchitectsDaughter-Regular.ttf  [answers.json]
+Seed:   20260916  [answers.json]
+Scale:  3.0  [default]
+Pages:  2, 4, 7
+```
+
+| Setting | From the JSON | Flag | Fallback |
+| --- | --- | --- | --- |
+| Output path | `output` | 3rd positional argument | `<input>_handwritten.pdf` |
+| Font | `font` | `--font` | locally installed fonts (Comic Neue, common CJK fonts, ...) |
+| Seed | `seed` | `--seed` | `20260916` |
+| Raster scale | `scale` | `--scale` | `3.0` |
+
+Relative paths in the JSON (`font`, `output`) are resolved against the directory
+you run the command from.
 
 ## Live preview while adjusting the effect
 

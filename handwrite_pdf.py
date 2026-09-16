@@ -2,7 +2,11 @@
 """Overlay handwriting-style text on an existing PDF.
 
 Usage:
-  python handwrite_pdf.py input.pdf answers.json output.pdf --font /path/to/handwriting.ttf
+  python handwrite_pdf.py input.pdf answers.json [output.pdf] [--font ...] [--seed ...] [--scale ...]
+
+Everything the run needs can come from the answers JSON: "font", "seed",
+"scale" and an optional "output" path. Command-line flags override the JSON,
+and the output path falls back to "<input>_handwritten.pdf" when neither is set.
 
 Coordinates in the JSON are PDF points measured from the top-left (72 pt = 1 inch).
 The script renders text to a transparent page-sized image at high resolution,
@@ -425,28 +429,67 @@ def load_config(path: str) -> dict[str, Any]:
     return cfg
 
 
+def resolve_output(args: argparse.Namespace, cfg: dict[str, Any]) -> tuple[Path, str]:
+    """Output path from the command line, else the JSON "output", else a default."""
+    if args.output_pdf:
+        return Path(args.output_pdf), "command line"
+    configured = cfg.get("output")
+    if configured:
+        return Path(str(configured)).expanduser(), "answers.json"
+    source = Path(args.input_pdf)
+    return source.with_name(f"{source.stem}_handwritten.pdf"), "default"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Overlay handwriting-style answers on a PDF")
     ap.add_argument("input_pdf")
-    ap.add_argument("answers_json")
-    ap.add_argument("output_pdf")
-    ap.add_argument("--font", help="Path to a handwriting TTF/OTF/TTC. Not bundled.")
-    ap.add_argument("--seed", type=int, default=None, help="Deterministic handwriting variation")
-    ap.add_argument("--scale", type=float, default=3.0, help="Raster scale for handwriting overlay")
+    ap.add_argument(
+        "answers_json",
+        help="Config with pages/entries plus optional font, seed, scale and output",
+    )
+    ap.add_argument(
+        "output_pdf",
+        nargs="?",
+        default=None,
+        help="Optional; falls back to \"output\" in the JSON, then <input>_handwritten.pdf",
+    )
+    ap.add_argument("--font", help="Overrides \"font\" in the JSON. Not bundled.")
+    ap.add_argument("--seed", type=int, default=None, help="Overrides \"seed\" in the JSON")
+    ap.add_argument("--scale", type=float, default=None, help="Overrides \"scale\" in the JSON (default 3.0)")
     args = ap.parse_args()
 
     cfg = load_config(args.answers_json)
     defaults = cfg.get("defaults", {})
-    seed = args.seed if args.seed is not None else int(cfg.get("seed", 20260916))
+
+    if args.seed is not None:
+        seed, seed_source = int(args.seed), "command line"
+    elif "seed" in cfg:
+        seed, seed_source = int(cfg["seed"]), "answers.json"
+    else:
+        seed, seed_source = 20260916, "default"
     rng = random.Random(seed)
 
+    if args.font:
+        font_setting, font_source = args.font, "command line"
+    elif cfg.get("font"):
+        font_setting, font_source = str(cfg["font"]), "answers.json"
+    else:
+        font_setting, font_source = None, "auto-detected"
     all_text = json.dumps(cfg, ensure_ascii=False)
-    font_path = find_font(args.font or cfg.get("font"), bool(CJK_RE.search(all_text)))
+    font_path = find_font(font_setting, bool(CJK_RE.search(all_text)))
+
+    if args.scale is not None:
+        scale, scale_source = float(args.scale), "command line"
+    elif "scale" in cfg:
+        scale, scale_source = float(cfg["scale"]), "answers.json"
+    else:
+        scale, scale_source = 3.0, "default"
+    if scale < 1.0 or scale > 6.0:
+        raise ValueError(f"scale ({scale}, from {scale_source}) should be between 1 and 6")
+
+    out, out_source = resolve_output(args, cfg)
 
     doc = fitz.open(args.input_pdf)
-    scale = float(args.scale)
-    if scale < 1.0 or scale > 6.0:
-        raise ValueError("--scale should normally be between 1 and 6")
 
     for page_cfg in cfg["pages"]:
         page_no = int(page_cfg["page"])
@@ -480,13 +523,15 @@ def main() -> int:
         overlay.save(png, format="PNG", optimize=True)
         page.insert_image(page.rect, stream=png.getvalue(), overlay=True)
 
-    out = Path(args.output_pdf)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out), garbage=4, deflate=True)
     doc.close()
-    print(f"Wrote: {out}")
-    print(f"Font:  {font_path}")
-    print(f"Seed:  {seed}")
+    pages = ", ".join(str(int(page_cfg["page"])) for page_cfg in cfg["pages"])
+    print(f"Wrote:  {out}  [{out_source}]")
+    print(f"Font:   {font_path}  [{font_source}]")
+    print(f"Seed:   {seed}  [{seed_source}]")
+    print(f"Scale:  {scale}  [{scale_source}]")
+    print(f"Pages:  {pages}")
     return 0
 
 

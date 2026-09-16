@@ -14,6 +14,8 @@
 - 可选下划线与略带不规则的方框。
 - 可选的 LaTeX 风格公式条目（Matplotlib mathtext）。
 - 确定性 `seed`：同一份配置可复现同一结果。
+- 导出命令会直接从配置中读取 `font`、`seed`、`scale` 以及可选的 `output` 路径，
+  命令行参数可覆盖它们。
 - 每页独立参数块：每个答题页都可以单独调整。
 - 浏览器实时预览：可浏览 PDF 每一页，拖动边界即时看到参考线跟随，参数直接写回 JSON。
 - 坐标网格辅助脚本，用于目视定位 PDF 坐标。
@@ -73,7 +75,8 @@ python make_grid_preview.py homework.pdf preview --pages 2,4,5,7
 }
 ```
 
-- 顶层：`seed`、可选的 `font`、共享的 `defaults`，以及 `pages` 列表。
+- 顶层：`seed`、可选的 `font`、`scale`、`output`、共享的 `defaults`，以及 `pages` 列表。
+  这四个可选键会被 `handwrite_pdf.py` 直接导入（见第 3 步）。
 - 页级：`page`、`start_y`、可选的 `defaults`（覆盖顶层同名项），以及该页要绘制的 `entries`。
 - 条目级：`{"text": "..."}`（或 `{"type": "math", "text": "..."}`），以及 `{"blank_lines": n}` 用于跳过若干行。
 
@@ -102,13 +105,39 @@ python make_grid_preview.py homework.pdf preview --pages 2,4,5,7
 
 ## 3. 导出 PDF
 
+所需配置都可以写在 JSON 里，因此最短的用法是：
+
+```bash
+python handwrite_pdf.py homework.pdf answers.json
+```
+
+命令行参数会覆盖 JSON 中的值，也仍然可以显式指定输出路径：
+
 ```bash
 python handwrite_pdf.py homework.pdf answers.json handwritten.pdf \
   --font /path/to/your/handwriting-font.ttf \
-  --seed 20260916
+  --seed 20260916 \
+  --scale 3
 ```
 
-省略 `--font` 时会尝试本机已安装字体（Comic Neue、常见中文字体等），但显式指定手写体会得到最自然的效果。
+每次运行都会打印各参数的取值以及来源：
+
+```text
+Wrote:  output/pdf/homework_handwritten.pdf  [answers.json]
+Font:   ttf/ArchitectsDaughter-Regular.ttf  [answers.json]
+Seed:   20260916  [answers.json]
+Scale:  3.0  [default]
+Pages:  2, 4, 7
+```
+
+| 设置项 | JSON 中的键 | 命令行参数 | 兜底值 |
+| --- | --- | --- | --- |
+| 输出路径 | `output` | 第 3 个位置参数 | `<输入文件名>_handwritten.pdf` |
+| 字体 | `font` | `--font` | 本机已安装字体（Comic Neue、常见中文字体等） |
+| 随机种子 | `seed` | `--seed` | `20260916` |
+| 栅格缩放 | `scale` | `--scale` | `3.0` |
+
+JSON 中的相对路径（`font`、`output`）以你执行命令时所在的目录为基准解析。
 
 ## 实时预览
 

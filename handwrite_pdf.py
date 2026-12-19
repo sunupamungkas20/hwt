@@ -24,8 +24,9 @@ import re
 import shutil
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import fitz  # PyMuPDF
 from PIL import Image, ImageColor, ImageDraw, ImageFont
@@ -33,6 +34,46 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 TOKEN_RE = re.compile(r"\s+|[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[^\s\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
+
+FONT_EXTENSIONS = {".ttf", ".otf", ".ttc"}
+
+
+def resource_root() -> Path:
+    """Directory containing bundled read-only assets (works frozen and from source)."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        return Path(meipass)
+    return Path(__file__).resolve().parent
+
+
+def app_root() -> Path:
+    """Directory next to the running executable (or script when running from source)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def resolve_font_path(explicit: str | None, search_dirs: Iterable[Path] = ()) -> str | None:
+    """Resolve an explicit font path against cwd, caller dirs, app dir, and bundled resources."""
+    if not explicit:
+        return None
+    raw = Path(explicit).expanduser()
+    if raw.is_absolute():
+        return str(raw) if raw.is_file() else None
+
+    candidates: list[Path] = [Path.cwd() / raw]
+    for base in search_dirs:
+        candidates.append(Path(base) / raw)
+    candidates.extend([app_root() / raw, resource_root() / raw])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate.resolve())
+    return None
+
+
+@lru_cache(maxsize=256)
+def _load_font(font_path: str, font_px: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(font_path, font_px)
 
 
 def parse_color(value: Any) -> tuple[int, int, int, int]:
@@ -47,14 +88,48 @@ def parse_color(value: Any) -> tuple[int, int, int, int]:
     raise ValueError(f"Invalid color: {value!r}")
 
 
-def find_font(explicit: str | None, contains_cjk: bool = False) -> str:
-    if explicit:
-        p = Path(explicit).expanduser()
-        if not p.exists():
-            raise FileNotFoundError(f"Font not found: {p}")
-        return str(p)
+def _windows_font_candidates(contains_cjk: bool) -> list[Path]:
+    windir = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    local_fonts = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows" / "Fonts"
+    names = (
+        ["simkai.ttf", "STKAITI.TTF", "msyh.ttc", "msyhl.ttc", "simsun.ttc", "simhei.ttf"]
+        if contains_cjk
+        else ["Inkfree.ttf", "segoepr.ttf", "segoesc.ttf", "comic.ttf", "COMIC.TTF", "arial.ttf"]
+    )
+    out: list[Path] = []
+    for base in (local_fonts, windir):
+        if not str(base):
+            continue
+        for name in names:
+            out.append(base / name)
+    return out
 
-    # Do not bundle fonts. Try locally installed choices only.
+
+def find_font(
+    explicit: str | None,
+    contains_cjk: bool = False,
+    search_dirs: Iterable[Path] = (),
+) -> str:
+    if explicit:
+        resolved = resolve_font_path(explicit, search_dirs=search_dirs)
+        if resolved:
+            return resolved
+        raise FileNotFoundError(f"Font not found: {explicit}")
+
+    # Prefer bundled handwriting fonts for non-CJK text so CLI/desktop runs work offline out of the box.
+    if not contains_cjk:
+        for rel in (
+            "ttf/ArchitectsDaughter-Regular.ttf",
+            "ttf/PatrickHand-Regular.ttf",
+            "ttf/Heebo-VariableFont_wght.ttf",
+            "ttf/Montserrat-VariableFont_wght.ttf",
+        ):
+            for base in (app_root(), resource_root()):
+                candidate = base / rel
+                if candidate.is_file():
+                    return str(candidate.resolve())
+
+    # Try locally installed fontconfig choices (Linux/macOS with fontconfig).
     candidates = (
         ["Kaiti SC", "STKaiti", "KaiTi", "AR PL KaitiM GB", "Noto Sans CJK SC"]
         if contains_cjk
@@ -72,16 +147,31 @@ def find_font(explicit: str | None, contains_cjk: bool = False) -> str:
             except Exception:
                 pass
 
-    # Common macOS fallback paths.
-    for p in [
-        "/System/Library/Fonts/Supplemental/Comic Sans MS.ttf",
-        "/System/Library/Fonts/STHeiti Light.ttc",
-        "/System/Library/Fonts/PingFang.ttc",
-        "/usr/share/fonts/opentype/comic-neue/ComicNeue-Regular.otf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ]:
-        if Path(p).exists():
-            return p
+    # Common Windows, macOS, and Linux fallback paths.
+    fallback_paths: list[Path] = []
+    if sys.platform == "win32" or os.environ.get("WINDIR"):
+        fallback_paths.extend(_windows_font_candidates(contains_cjk))
+    fallback_paths.extend(
+        Path(p)
+        for p in [
+            "/System/Library/Fonts/Supplemental/Comic Sans MS.ttf",
+            "/System/Library/Fonts/STHeiti Light.ttc",
+            "/System/Library/Fonts/PingFang.ttc",
+            "/usr/share/fonts/opentype/comic-neue/ComicNeue-Regular.otf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ]
+    )
+    for p in fallback_paths:
+        if p.is_file():
+            return str(p)
+
+    # Last resort: any bundled font (even for mixed text).
+    for base in (app_root(), resource_root()):
+        ttf_dir = base / "ttf"
+        if ttf_dir.is_dir():
+            for p in sorted(ttf_dir.rglob("*")):
+                if p.is_file() and p.suffix.lower() in FONT_EXTENSIONS:
+                    return str(p.resolve())
 
     raise RuntimeError(
         "No suitable local font was found. Pass --font /path/to/your-handwriting-font.ttf"
@@ -227,7 +317,7 @@ def render_word(
     writing line, so the image keeps a full font line box and reports its
     baseline position to the caller.
     """
-    font = ImageFont.truetype(font_path, font_px)
+    font = _load_font(font_path, font_px)
     dummy = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
     d = ImageDraw.Draw(dummy)
     bbox = d.textbbox((0, 0), text, font=font, stroke_width=0, anchor="ls")
@@ -251,6 +341,7 @@ def render_word(
 
 def render_math(expr: str, font_size_pt: float, color_hex: str, scale: float) -> Image.Image:
     try:
+        os.environ.setdefault("MPLBACKEND", "Agg")
         from matplotlib import mathtext
         from matplotlib.font_manager import FontProperties
     except Exception as e:  # pragma: no cover
@@ -333,12 +424,12 @@ def compose_entry(
         return cursor_y_pt + line_height
 
     base_font_px = max(7, int(round(font_size_pt * scale)))
-    base_font = ImageFont.truetype(font_path, base_font_px)
+    base_font = _load_font(font_path, base_font_px)
     script_size_factor = float(settings.get("script_size", 0.72))
     sup_shift = float(settings.get("sup_shift", 0.42))
     sub_shift = float(settings.get("sub_shift", 0.24))
     script_font_px = max(6, int(round(base_font_px * script_size_factor)))
-    script_font = ImageFont.truetype(font_path, script_font_px)
+    script_font = _load_font(font_path, script_font_px)
     dummy = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
     dd = ImageDraw.Draw(dummy)
     ref_bbox = dd.textbbox((0, 0), "Ag", font=base_font, stroke_width=0, anchor="ls")
@@ -377,7 +468,7 @@ def compose_entry(
             if script != "normal":
                 local_size *= script_size_factor
             font_px = max(7, int(round(local_size * scale)))
-            fnt = ImageFont.truetype(font_path, font_px)
+            fnt = _load_font(font_path, font_px)
             advance = text_width(dd, tok, fnt)
             alpha = max(80, min(255, ink[3] + rng.randint(-alpha_jitter, alpha_jitter)))
             rgba = (ink[0], ink[1], ink[2], alpha)
@@ -440,6 +531,90 @@ def resolve_output(args: argparse.Namespace, cfg: dict[str, Any]) -> tuple[Path,
     return source.with_name(f"{source.stem}_handwritten.pdf"), "default"
 
 
+def render_page_overlay(
+    page_w_pt: float,
+    page_h_pt: float,
+    page_cfg: dict[str, Any],
+    global_defaults: dict[str, Any],
+    scale: float,
+    rng: random.Random,
+    font_path: str,
+) -> Image.Image:
+    """Render one configured page's handwriting entries to a transparent RGBA overlay."""
+    overlay = Image.new(
+        "RGBA",
+        (int(math.ceil(page_w_pt * scale)), int(math.ceil(page_h_pt * scale))),
+        (0, 0, 0, 0),
+    )
+    page_defaults = dict(global_defaults)
+    page_defaults.update(page_cfg.get("defaults", {}))
+    cursor_y = float(page_cfg.get("start_y", page_defaults.get("start_y", 60.0)))
+    cursor_y += float(page_defaults.get("offset_y", 0.0))
+    for entry in page_cfg.get("entries", []):
+        cursor_y = compose_entry(
+            overlay,
+            entry,
+            page_defaults,
+            page_w_pt,
+            page_h_pt,
+            scale,
+            rng,
+            font_path,
+            cursor_y,
+        )
+    return overlay
+
+
+def export_handwritten_pdf(
+    input_pdf: Path | str,
+    cfg: dict[str, Any],
+    output_pdf: Path | str,
+    font_path: str,
+    seed: int,
+    scale: float = 3.0,
+    progress_callback: Callable[[int, int, int], None] | None = None,
+) -> list[int]:
+    """Composite handwriting overlays onto a PDF and write output_pdf.
+
+    progress_callback(current_index, total_pages, page_no) is invoked before each page.
+    Returns the list of rendered 1-based page numbers.
+    """
+    if scale < 1.0 or scale > 6.0:
+        raise ValueError(f"scale ({scale}) should be between 1 and 6")
+
+    out = Path(output_pdf)
+    defaults = cfg.get("defaults", {})
+    pages_cfg = cfg.get("pages", [])
+    rng = random.Random(int(seed))
+    rendered_pages: list[int] = []
+
+    doc = fitz.open(str(input_pdf))
+    try:
+        total = len(pages_cfg)
+        for idx, page_cfg in enumerate(pages_cfg, start=1):
+            page_no = int(page_cfg["page"])
+            if page_no < 1 or page_no > len(doc):
+                raise ValueError(f"Page {page_no} is outside the PDF (1..{len(doc)})")
+            if progress_callback:
+                progress_callback(idx, total, page_no)
+            page = doc[page_no - 1]
+            w_pt, h_pt = float(page.rect.width), float(page.rect.height)
+            try:
+                overlay = render_page_overlay(w_pt, h_pt, page_cfg, defaults, scale, rng, font_path)
+            except RuntimeError as exc:
+                raise RuntimeError(f"Page {page_no}: {exc}") from exc
+            png = io.BytesIO()
+            overlay.save(png, format="PNG", optimize=True)
+            page.insert_image(page.rect, stream=png.getvalue(), overlay=True)
+            rendered_pages.append(page_no)
+
+        out.parent.mkdir(parents=True, exist_ok=True)
+        doc.save(str(out), garbage=4, deflate=True)
+    finally:
+        doc.close()
+    return rendered_pages
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Overlay handwriting-style answers on a PDF")
     ap.add_argument("input_pdf")
@@ -453,13 +628,13 @@ def main() -> int:
         default=None,
         help="Optional; falls back to \"output\" in the JSON, then <input>_handwritten.pdf",
     )
-    ap.add_argument("--font", help="Overrides \"font\" in the JSON. Not bundled.")
+    ap.add_argument("--font", help="Overrides \"font\" in the JSON.")
     ap.add_argument("--seed", type=int, default=None, help="Overrides \"seed\" in the JSON")
     ap.add_argument("--scale", type=float, default=None, help="Overrides \"scale\" in the JSON (default 3.0)")
     args = ap.parse_args()
 
     cfg = load_config(args.answers_json)
-    defaults = cfg.get("defaults", {})
+    json_dir = Path(args.answers_json).resolve().parent
 
     if args.seed is not None:
         seed, seed_source = int(args.seed), "command line"
@@ -467,7 +642,6 @@ def main() -> int:
         seed, seed_source = int(cfg["seed"]), "answers.json"
     else:
         seed, seed_source = 20260916, "default"
-    rng = random.Random(seed)
 
     if args.font:
         font_setting, font_source = args.font, "command line"
@@ -476,7 +650,7 @@ def main() -> int:
     else:
         font_setting, font_source = None, "auto-detected"
     all_text = json.dumps(cfg, ensure_ascii=False)
-    font_path = find_font(font_setting, bool(CJK_RE.search(all_text)))
+    font_path = find_font(font_setting, bool(CJK_RE.search(all_text)), search_dirs=[json_dir])
 
     if args.scale is not None:
         scale, scale_source = float(args.scale), "command line"
@@ -488,45 +662,8 @@ def main() -> int:
         raise ValueError(f"scale ({scale}, from {scale_source}) should be between 1 and 6")
 
     out, out_source = resolve_output(args, cfg)
-
-    doc = fitz.open(args.input_pdf)
-
-    for page_cfg in cfg["pages"]:
-        page_no = int(page_cfg["page"])
-        if page_no < 1 or page_no > len(doc):
-            raise ValueError(f"Page {page_no} is outside the PDF (1..{len(doc)})")
-        page = doc[page_no - 1]
-        w_pt, h_pt = float(page.rect.width), float(page.rect.height)
-        overlay = Image.new(
-            "RGBA",
-            (int(math.ceil(w_pt * scale)), int(math.ceil(h_pt * scale))),
-            (0, 0, 0, 0),
-        )
-        page_defaults = dict(defaults)
-        page_defaults.update(page_cfg.get("defaults", {}))
-        cursor_y = float(page_cfg.get("start_y", page_defaults.get("start_y", 60.0)))
-        cursor_y += float(page_defaults.get("offset_y", 0.0))
-        for entry in page_cfg.get("entries", []):
-            cursor_y = compose_entry(
-                overlay,
-                entry,
-                page_defaults,
-                w_pt,
-                h_pt,
-                scale,
-                rng,
-                font_path,
-                cursor_y,
-            )
-
-        png = io.BytesIO()
-        overlay.save(png, format="PNG", optimize=True)
-        page.insert_image(page.rect, stream=png.getvalue(), overlay=True)
-
-    out.parent.mkdir(parents=True, exist_ok=True)
-    doc.save(str(out), garbage=4, deflate=True)
-    doc.close()
-    pages = ", ".join(str(int(page_cfg["page"])) for page_cfg in cfg["pages"])
+    rendered_pages = export_handwritten_pdf(args.input_pdf, cfg, out, font_path, seed, scale)
+    pages = ", ".join(str(page_no) for page_no in rendered_pages)
     print(f"Wrote:  {out}  [{out_source}]")
     print(f"Font:   {font_path}  [{font_source}]")
     print(f"Seed:   {seed}  [{seed_source}]")

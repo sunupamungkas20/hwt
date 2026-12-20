@@ -25,6 +25,67 @@ browser preview lets you tune the look and writes your parameters back as you go
   matching guide move instantly, with changes saved straight back into the JSON.
 - Coordinate-grid helper to locate PDF coordinates visually.
 
+## Windows desktop app
+
+`handwrite_studio.py` is a native PySide6 front-end for the same toolkit. It runs
+fully offline and wraps the CLI workflow in a single window:
+
+![Handwrite Studio](docs/screenshot.png)
+
+- Open a PDF; a sibling `<name>_answers.json` is loaded automatically or created
+  on your first edit.
+- Browse every page, with a green pencil badge on pages that have answers.
+- Live preview with draggable writing boundaries, plus toggleable writing-region,
+  line-separator and coordinate-grid overlays.
+- Style controls for layout, typography, handwriting jitter, ink and marks; global
+  seed, export scale and default output path.
+- Per-page entries editor for text, math and blank lines, with per-entry box,
+  underline, font-size and line-height overrides.
+- Changes are auto-saved to the answers JSON; PDF export and grid PNG export run
+  in the background with progress and cancel support.
+- Bundled fonts work out of the box; installed Windows fonts and custom `.ttf`
+  files can be picked too.
+
+![Content editor](docs/content.png)
+
+### Run from source
+
+```bash
+python -m pip install -r requirements-desktop.txt
+python handwrite_studio.py
+```
+
+You can also pass a PDF to open on startup:
+
+```bash
+python handwrite_studio.py homework.pdf --answers answers.json
+```
+
+### Build a portable Windows app
+
+```powershell
+.\build_windows.ps1
+```
+
+This produces `dist\HandwriteStudio\HandwriteStudio.exe`. The whole
+`dist\HandwriteStudio` folder is portable - copy it to another PC and run the
+executable; no Python installation is required. The build is a PyInstaller
+one-folder bundle (`hwt_studio.spec`).
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+O` | Open PDF |
+| `Ctrl+Shift+O` | Open answers JSON |
+| `Ctrl+N` | New answers for the current PDF |
+| `Ctrl+S` | Save answers as… |
+| `Ctrl+E` | Export handwritten PDF |
+| `Ctrl+G` | Export coordinate grid PNGs |
+| `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / fit page |
+| `Alt+Left` / `Alt+Right` | Previous / next page |
+| `F5` | Refresh the preview |
+
 ## Project layout
 
 | File | Purpose |
@@ -32,6 +93,9 @@ browser preview lets you tune the look and writes your parameters back as you go
 | `handwrite_pdf.py` | Renders the handwriting overlay and writes the final PDF. |
 | `live_preview.py` | Local preview server and bilingual control panel. |
 | `make_grid_preview.py` | Renders PDF pages to PNG with a labelled coordinate grid. |
+| `handwrite_studio.py` | Desktop app entry point. |
+| `desktop/` | PySide6 UI, preview renderer, config and font helpers. |
+| `hwt_studio.spec`, `build_windows.ps1` | Portable Windows build. |
 | `examples/minimal_answers.json` | Smallest useful config: text, blank lines, a box and a math entry. |
 | `examples/multi_page_answers.json` | A fuller multi-page config with per-page defaults, boxes and scripts. |
 | `ttf/` | OFL-licensed fonts used by the examples (see Fonts below). |

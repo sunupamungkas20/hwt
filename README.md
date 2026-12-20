@@ -48,6 +48,13 @@ fully offline and wraps the CLI workflow in a single window:
 
 ![Content editor](docs/content.png)
 
+### Download for Windows
+
+Grab `HandwriteStudio-v1.0.0-win64.zip` from the
+[latest release](https://github.com/sunupamungkas20/hwt/releases/latest), unzip
+it anywhere and run `HandwriteStudio.exe`. The bundle is portable and needs no
+Python installation.
+
 ### Run from source
 
 ```bash
